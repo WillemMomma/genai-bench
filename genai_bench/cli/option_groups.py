@@ -699,6 +699,15 @@ def storage_auth_options(func):
         help="AWS profile for S3 storage.",
     )(func)
 
+    # Optional custom endpoint URL for S3-compatible storage
+    func = click.option(
+        "--storage-aws-endpoint-url",
+        type=str,
+        default=None,
+        envvar="AWS_S3_ENDPOINT_URL",
+        help="Custom S3 endpoint URL (for S3-compatible providers).",
+    )(func)
+
     # Azure Blob storage auth options
     func = click.option(
         "--storage-azure-account-name",

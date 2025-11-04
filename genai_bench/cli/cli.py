@@ -132,6 +132,7 @@ def benchmark(
     storage_aws_session_token,
     storage_aws_region,
     storage_aws_profile,
+    storage_aws_endpoint_url,
     storage_azure_account_name,
     storage_azure_account_key,
     storage_azure_connection_string,
@@ -563,6 +564,7 @@ def benchmark(
                 "session_token": storage_aws_session_token,
                 "region": storage_aws_region,
                 "profile": storage_aws_profile,
+                "endpoint_url": storage_aws_endpoint_url,
             }
         )
 

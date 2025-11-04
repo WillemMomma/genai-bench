@@ -29,6 +29,7 @@ class AWSS3Storage(BaseStorage):
         # Lazy import to avoid dependency if not using AWS
         try:
             import boto3
+            from botocore.config import Config
             from botocore.exceptions import NoCredentialsError
         except ImportError as e:
             raise ImportError(
@@ -38,6 +39,7 @@ class AWSS3Storage(BaseStorage):
 
         self.boto3 = boto3
         self.NoCredentialsError = NoCredentialsError
+        self.BotocoreConfig = Config
 
         # Create S3 client
         self.client = self._create_client()
@@ -49,6 +51,14 @@ class AWSS3Storage(BaseStorage):
         # Add region if provided
         if "region_name" in self.config:
             client_kwargs["region_name"] = self.config["region_name"]
+
+        # Add custom endpoint if provided (for S3-compatible storage)
+        if "endpoint_url" in self.config and self.config["endpoint_url"]:
+            client_kwargs["endpoint_url"] = self.config["endpoint_url"]
+            # MinIO and many S3-compatible endpoints require path-style
+            client_kwargs["config"] = self.BotocoreConfig(
+                s3={"addressing_style": "path"}, signature_version="s3v4"
+            )
 
         # Add profile if provided
         if "profile_name" in self.config:

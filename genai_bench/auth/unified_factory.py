@@ -122,6 +122,7 @@ class UnifiedAuthFactory:
                 session_token=kwargs.get("session_token"),
                 region=kwargs.get("region"),
                 profile=kwargs.get("profile"),
+                endpoint_url=kwargs.get("endpoint_url"),
             )
 
         elif provider == "azure":

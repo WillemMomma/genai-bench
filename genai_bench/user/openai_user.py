@@ -162,6 +162,7 @@ class OpenAIUser(BaseUser):
                 json=payload,
                 stream=stream,
                 headers=self.headers,
+                verify=False,
             )
             non_stream_post_end_time = time.monotonic()
 
@@ -329,7 +330,7 @@ class OpenAIUser(BaseUser):
             tokens_received = self.environment.sampler.get_token_length(
                 generated_text, add_special_tokens=False
             )
-            logger.warning(
+            logger.debug(
                 "🚨🚨🚨 There is no usage info returned from the model "
                 "server. Estimated tokens_received based on the model "
                 "tokenizer."

@@ -28,6 +28,11 @@ ARG PKG_VERSION
 RUN echo "Installing version:${PKG_VERSION}" && \
     uv version ${PKG_VERSION} && \
     uv pip install --system -vvv . && \
+    # Runtime deps for tokenizer support (Llama fast/slow converters)
+    uv pip install --system -vvv \
+        "tiktoken>=0.7" \
+        "protobuf>=4.25" \
+        "sentencepiece>=0.2.0" && \
     rm -rf /root/.cache
 
 # Clean up unnecessary files to reduce the image size

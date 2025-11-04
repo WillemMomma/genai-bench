@@ -16,6 +16,7 @@ class AWSS3Auth(StorageAuthProvider):
         session_token: Optional[str] = None,
         region: Optional[str] = None,
         profile: Optional[str] = None,
+        endpoint_url: Optional[str] = None,
     ):
         """Initialize AWS S3 authentication.
 
@@ -33,6 +34,8 @@ class AWSS3Auth(StorageAuthProvider):
         self._explicit_region = region
         self.region = region or os.getenv("AWS_DEFAULT_REGION") or "us-east-1"
         self.profile = profile or os.getenv("AWS_PROFILE")
+        # Custom endpoint for S3-compatible providers
+        self.endpoint_url = endpoint_url or os.getenv("AWS_S3_ENDPOINT_URL")
 
     def get_client_config(self) -> Dict[str, Any]:
         """Get S3 client configuration.
@@ -55,6 +58,10 @@ class AWSS3Auth(StorageAuthProvider):
                 config["aws_secret_access_key"] = self.secret_access_key
             if self.session_token:
                 config["aws_session_token"] = self.session_token
+
+        # Include custom endpoint URL if provided
+        if self.endpoint_url:
+            config["endpoint_url"] = self.endpoint_url
 
         return config
 
