@@ -542,6 +542,19 @@ def benchmark(
     storage_bucket_final = storage_bucket
     storage_prefix_final = storage_prefix
 
+    # Append per-run subfolder automatically to avoid overwriting previous runs.
+    # Behavior:
+    # - RUN_ID can be provided via env; otherwise a UTC timestamp is used.
+    # - Disable by setting GENAI_BENCH_APPEND_RUN_ID=false
+    append_run_id_env = os.getenv("GENAI_BENCH_APPEND_RUN_ID", "true").lower()
+    append_run_id = append_run_id_env not in ("0", "false", "no")
+    if append_run_id:
+        run_id = os.getenv("RUN_ID") or time.strftime("%Y%m%d_%H%M%S", time.gmtime())
+        storage_prefix_final = (
+            f"{storage_prefix_final}/{run_id}" if storage_prefix_final else run_id
+        )
+        logger.info(f"Using storage prefix with run_id: {storage_prefix_final}")
+
     # Create storage authentication
     storage_auth_kwargs = {}
 
