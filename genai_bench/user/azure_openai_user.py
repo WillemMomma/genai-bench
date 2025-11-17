@@ -322,13 +322,17 @@ class AzureOpenAIUser(BaseUser):
                 "server. Estimated tokens_received based on the model "
                 "tokenizer."
             )
-
+        # Use server's prompt_tokens if available, otherwise fall back to
+        # sampler's estimate
+        final_prefill_tokens = (
+            num_prompt_tokens if num_prompt_tokens is not None else num_prefill_tokens
+        )
         return UserChatResponse(
             status_code=200,
             generated_text=generated_text,
             tokens_received=tokens_received,
             time_at_first_token=time_at_first_token,
-            num_prefill_tokens=num_prefill_tokens,
+            num_prefill_tokens=final_prefill_tokens,
             start_time=start_time,
             end_time=end_time,
         )
@@ -341,6 +345,9 @@ class AzureOpenAIUser(BaseUser):
         if num_prefill_tokens is None:
             # use num_prompt_tokens as prefill to cover image tokens
             num_prefill_tokens = num_prompt_tokens
+        # Use server's prompt_tokens as the authoritative count since it reflects
+        # what was actually processed (including special tokens, chat formatting, etc.)
+        # Log warning if there's a significant difference for debugging
         if abs(num_prompt_tokens - num_prefill_tokens) >= 50:
             logger.warning(
                 f"Significant difference detected in prompt tokens: "
@@ -348,9 +355,11 @@ class AzureOpenAIUser(BaseUser):
                 f"server ({num_prompt_tokens}) differs from the number "
                 f"of prefill tokens returned by the sampler "
                 f"({num_prefill_tokens}) by "
-                f"{abs(num_prompt_tokens - num_prefill_tokens)} tokens."
+                f"{abs(num_prompt_tokens - num_prefill_tokens)} tokens. "
+                f"Using server's count ({num_prompt_tokens}) as authoritative."
             )
-        return num_prefill_tokens, num_prompt_tokens, tokens_received
+        # Return server's prompt_tokens as the authoritative prefill token count
+        return num_prompt_tokens, num_prompt_tokens, tokens_received
 
     @staticmethod
     def parse_embedding_response(

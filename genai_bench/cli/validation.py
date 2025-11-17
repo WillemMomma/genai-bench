@@ -67,10 +67,19 @@ DEFAULT_SCENARIOS_FOR_RERANK = [
     "R(4096,100)",
 ]
 
+# Mapping from OME task names to genai-bench task names
+# This allows compatibility with OME's task naming while using genai-bench internally
+OME_TASK_MAPPING = {
+    # OME uses image-to-text, genai-bench uses image-text-to-text
+    "image-to-text": "image-text-to-text",
+}
+
 DEFAULT_SCENARIOS_BY_TASK = {
     "text-to-text": DEFAULT_SCENARIOS_FOR_CHAT,
     "text-to-rerank": DEFAULT_SCENARIOS_FOR_RERANK,
     "image-text-to-text": DEFAULT_SCENARIOS_FOR_VISION,
+    # Map to same scenarios as image-text-to-text
+    "image-to-text": DEFAULT_SCENARIOS_FOR_VISION,
     "text-to-embeddings": DEFAULT_SCENARIOS_FOR_EMBEDDING,
     "image-to-embeddings": DEFAULT_SCENARIOS_FOR_VISION,
     # add other tasks and default scenarios as needed
@@ -88,7 +97,9 @@ def validate_dataset_path_callback(ctx, param, value):
             "The '--task' option is required but was not provided."
         )
 
-    input_modality, output_modality = task.split("-to-")
+    # Map OME task names for validation
+    mapped_task = OME_TASK_MAPPING.get(task.lower(), task.lower())
+    input_modality, output_modality = mapped_task.split("-to-")
     if "image" in input_modality and value is None:
         # Check if dataset_config is provided as alternative
         dataset_config = ctx.params.get("dataset_config")
@@ -133,18 +144,25 @@ def validate_traffic_scenario_callback(ctx, param, value):
         raise click.BadParameter(
             "The '--task' option is required but was not provided."
         )
+
+    # Map OME task names to genai-bench task names for scenario lookup
+    mapped_task = OME_TASK_MAPPING.get(task.lower(), task.lower())
+
     if value:
         return [validate_scenario_callback(v) for v in value]
     # If user provided a dataset and no scenario, prefer dataset mode (no data shaping)
     if ctx.params.get("dataset_path") or ctx.params.get("dataset_config"):
         return ["dataset"]
-    if task not in DEFAULT_SCENARIOS_BY_TASK:
+    if mapped_task not in DEFAULT_SCENARIOS_BY_TASK:
         raise click.BadParameter(
-            f"No default traffic scenarios defined for task '{task}'"
+            f"No default traffic scenarios defined for task '{task}' "
+            f"(mapped to '{mapped_task}')"
         )
 
-    logger.info(f"Using default traffic scenarios for task {task}")
-    return DEFAULT_SCENARIOS_BY_TASK[task]
+    logger.info(
+        f"Using default traffic scenarios for task {task} (mapped to {mapped_task})"
+    )
+    return DEFAULT_SCENARIOS_BY_TASK[mapped_task]
 
 
 def validate_tokenizer(model_tokenizer):
@@ -196,11 +214,15 @@ def validate_iteration_params(ctx, param, value) -> str:
         str: The validated iteration_type
     """
     task = ctx.params.get("task")
+    # Map OME task names for iteration parameter validation
+    mapped_task = OME_TASK_MAPPING.get(
+        task.lower() if task else "", task.lower() if task else ""
+    )
     num_concurrency = ctx.params.get("num_concurrency", [])
     batch_size = ctx.params.get("batch_size", [])
 
     # For text-to-embeddings tasks, always use batch_size iteration
-    if task == "text-to-embeddings" or task == "text-to-rerank":
+    if mapped_task == "text-to-embeddings" or mapped_task == "text-to-rerank":
         if value != "batch_size":
             click.echo("Note: Using batch_size iteration for text-to-embeddings task")
         batch_size = batch_size or DEFAULT_BATCH_SIZES
@@ -289,8 +311,12 @@ def validate_api_key(ctx, param, value):
 def validate_task(ctx, param, value):
     """
     Validate the selected task and ensure compatibility with the API backend.
+    Maps OME task names to genai-bench task names for compatibility.
     """
     task = value.lower()
+
+    # Map OME task names to genai-bench task names
+    mapped_task = OME_TASK_MAPPING.get(task, task)
 
     # Ensure API backend has been validated
     user_class = ctx.obj.get("user_class") if ctx.obj else None
@@ -300,18 +326,22 @@ def validate_task(ctx, param, value):
             "before --task."
         )
 
-    # Check task compatibility
-    if not user_class.is_task_supported(task):
+    # Check task compatibility using the mapped task name
+    if not user_class.is_task_supported(mapped_task):
         supported_tasks = ", ".join(user_class.supported_tasks.keys())
         raise click.BadParameter(
-            f"Task '{task}' is not supported by the selected API backend. "
-            f"Supported tasks are: {supported_tasks}."
+            f"Task '{task}' (mapped to '{mapped_task}') is not supported "
+            f"by the selected API backend. Supported tasks are: {supported_tasks}."
         )
 
-    # Store the user task function in the context
-    ctx.obj["user_task"] = getattr(user_class, user_class.supported_tasks[task])
+    # Store the user task function in the context using the mapped task
+    ctx.obj["user_task"] = getattr(user_class, user_class.supported_tasks[mapped_task])
 
-    return task
+    # Store the mapped task for use throughout the application
+    ctx.obj["mapped_task"] = mapped_task
+
+    # Return the mapped task so it's used consistently
+    return mapped_task
 
 
 def set_model_from_tokenizer(ctx, param, value):
